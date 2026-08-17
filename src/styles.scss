@@ -1,0 +1,40 @@
+/* Bootstrap 5 is loaded before this file (see angular.json "styles"). */
+
+/* Use Bootstrap's theme variable so dark mode (data-bs-theme="dark") works. */
+body {
+  background-color: var(--bs-body-bg);
+}
+
+/* Bootstrap does not provide a dashed border utility. */
+.border-dashed {
+  border-style: dashed;
+}
+
+/* Sticky table header background that adapts to the active color mode. */
+thead th {
+  background: var(--bs-tertiary-bg);
+}
+
+/* Fixed row height so virtual scrolling can compute the visible window. */
+.ws-table tbody tr {
+  height: 48px;
+}
+
+/* Invisible spacer rows used by the virtualized table. */
+.ws-table tr.ws-spacer td {
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+/* Final-preview tree and raw JSON blocks. */
+.preview-tree,
+.preview-raw {
+  max-height: 320px;
+  overflow: auto;
+  background: var(--bs-tertiary-bg);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  margin: 0;
+  white-space: pre;
+}

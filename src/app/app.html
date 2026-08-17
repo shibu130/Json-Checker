@@ -1,0 +1,47 @@
+<header class="navbar navbar-dark bg-dark px-3 py-2 shadow-sm">
+  <div class="d-flex align-items-center gap-2">
+    <span class="fs-4" aria-hidden="true">🌐</span>
+    <span class="navbar-brand mb-0 h1">Localization App</span>
+    <span class="text-secondary small border-start border-secondary ps-2 d-none d-sm-inline">
+      session-based JSON localization
+    </span>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <button
+      class="btn btn-outline-light btn-sm"
+      (click)="toggleTheme()"
+      [title]="theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+    >
+      {{ theme() === 'dark' ? '☀️' : '🌙' }}
+    </button>
+    <button class="btn btn-outline-danger" (click)="onNewSession()">＋ New Session</button>
+  </div>
+</header>
+
+@if (session.storageWarning() !== '') {
+  <div
+    class="alert alert-warning rounded-0 border-0 mb-0 py-2 text-center small"
+    role="alert"
+  >
+    {{ session.storageWarning() }}
+  </div>
+}
+
+<main class="app-main">
+  @if (session.hasProject()) {
+    <app-workspace />
+  } @else {
+    <app-upload-screen />
+  }
+</main>
+
+<footer class="text-secondary small border-top bg-light px-3 py-2">
+  <span>
+    Data lives in this tab's <code>sessionStorage</code> under the
+    <code>localization-app:</code> namespace — every browser tab has its own independent session.
+    Download your results to keep them.
+  </span>
+</footer>
+
+<app-dialog-host />
+<app-form-dialog-host />

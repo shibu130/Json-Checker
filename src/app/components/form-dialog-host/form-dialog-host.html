@@ -1,0 +1,58 @@
+@if (dialog.dialog(); as cfg) {
+  <div class="modal-backdrop fade show" (click)="dialog.cancel()"></div>
+  <div
+    class="modal d-block"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form (ngSubmit)="onSubmit()">
+          <div class="modal-header">
+            <h5 class="modal-title">{{ cfg.title }}</h5>
+          </div>
+          <div class="modal-body">
+            @for (line of cfg.lines ?? []; track line) {
+              <p class="mb-2">{{ line }}</p>
+            }
+            @for (field of cfg.fields; track field.name) {
+              <div class="mb-3">
+                <label class="form-label" [for]="field.name">{{ field.label }}</label>
+                @if (field.type === 'select') {
+                  <select
+                    class="form-select"
+                    [id]="field.name"
+                    [name]="field.name"
+                    [(ngModel)]="model()[field.name]"
+                  >
+                    <option value="" disabled>{{ field.placeholder ?? 'Choose…' }}</option>
+                    @for (option of field.options ?? []; track option) {
+                      <option [value]="option">{{ option }}</option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    class="form-control"
+                    [id]="field.name"
+                    [name]="field.name"
+                    [type]="field.type ?? 'text'"
+                    [placeholder]="field.placeholder ?? ''"
+                    [(ngModel)]="model()[field.name]"
+                  />
+                }
+              </div>
+            }
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="dialog.cancel()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary">{{ cfg.submitLabel }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}

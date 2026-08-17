@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-test:
+    name: Build, unit & e2e tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test -- --watch=false
+
+      # E2E uses the Playwright config's dev server (port 4209) and the
+      # system Chrome (channel: 'chrome'), which is preinstalled on
+      # ubuntu-latest runners.
+      - name: E2E tests
+        run: npm run e2e

@@ -1,0 +1,51 @@
+<section class="d-flex align-items-center justify-content-center flex-grow-1 p-4">
+  <div class="text-center" style="max-width: 520px; width: 100%">
+    <h2 class="h4 mb-1">Upload your English JSON</h2>
+    <p class="text-secondary mb-4">
+      Start a localization project from a JSON file of English strings.
+    </p>
+
+    <div
+      class="drop-zone border border-2 border-secondary-subtle rounded-3 p-5 bg-light"
+      [class.bg-info-subtle]="dragging()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave()"
+      (drop)="onDrop($event)"
+    >
+      <input
+        #fileInput
+        type="file"
+        accept=".json,application/json"
+        hidden
+        (change)="onFileSelected($event)"
+      />
+      <button class="btn btn-primary btn-lg" (click)="fileInput.click()">
+        Choose JSON file
+      </button>
+      <p class="text-secondary small mt-3 mb-0">or drag &amp; drop it here</p>
+    </div>
+
+    <div class="mt-3">
+      <input
+        #backupInput
+        type="file"
+        accept=".json,application/json"
+        hidden
+        (change)="onBackupSelected($event)"
+      />
+      <button class="btn btn-outline-secondary btn-sm" (click)="backupInput.click()">
+        Import project backup
+      </button>
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-danger mt-3 py-2" role="alert">{{ error() }}</div>
+    }
+
+    <p class="text-secondary small mt-4 mb-0">
+      Your file is stored only in <code>sessionStorage</code> of this browser tab under the
+      <code>localization-app:</code> namespace. Nothing is sent anywhere — download your
+      results to keep them.
+    </p>
+  </div>
+</section>

@@ -1,0 +1,7 @@
+.drop-zone {
+  border-style: dashed;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}

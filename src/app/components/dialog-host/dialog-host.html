@@ -1,0 +1,36 @@
+@if (dialog.dialog(); as cfg) {
+  <div class="modal-backdrop fade show" (click)="dialog.resolve('cancel')"></div>
+  <div
+    class="modal d-block"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">{{ cfg.title }}</h5>
+        </div>
+        <div class="modal-body">
+          @for (line of cfg.lines; track line) {
+            <p class="mb-2">{{ line }}</p>
+          }
+        </div>
+        <div class="modal-footer">
+          @for (button of cfg.buttons; track button.value) {
+            <button
+              class="btn"
+              [class.btn-primary]="button.kind === 'primary'"
+              [class.btn-danger]="button.kind === 'danger'"
+              [class.btn-secondary]="button.kind !== 'primary' && button.kind !== 'danger'"
+              (click)="dialog.resolve(button.value)"
+            >
+              {{ button.label }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

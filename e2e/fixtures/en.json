@@ -1,0 +1,10 @@
+{
+  "app": {
+    "title": "Welcome {name}!",
+    "subtitle": "You have %s new messages"
+  },
+  "menu": {
+    "home": "Home",
+    "settings": "Settings"
+  }
+}

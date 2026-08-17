@@ -1,0 +1,739 @@
+<div class="d-flex flex-column flex-grow-1 gap-3 p-3">
+  <!-- Error / notice alerts -->
+  @if (actionError() !== '') {
+    <div class="alert alert-danger py-2 mb-0" role="alert">
+      {{ actionError() }}
+      <button type="button" class="btn-close float-end" (click)="actionError.set('')"></button>
+    </div>
+  }
+  @if (notice() !== '') {
+    <div class="alert alert-success py-2 mb-0" role="status">
+      {{ notice() }}
+      <button type="button" class="btn-close float-end" (click)="notice.set('')"></button>
+    </div>
+  }
+  @if (session.duplicateChoices().length > 0 && !dupDismissed()) {
+    @if (unresolvedDuplicates().length > 0) {
+      <div class="alert alert-warning py-2 mb-0" role="alert">
+        <strong>Duplicate JSON keys in source</strong> — pick the value to keep for each in the
+        Validation panel:
+        <code>{{ unresolvedDuplicates().map((c) => c.path).join(', ') }}</code>
+        <button type="button" class="btn-close float-end" (click)="dupDismissed.set(true)"></button>
+      </div>
+    } @else {
+      <div class="alert alert-success py-2 mb-0" role="alert">
+        <strong>Duplicate JSON keys resolved ✓</strong> — you chose the kept values:
+        <code>{{ session.duplicatePaths().join(', ') }}</code>
+        <button type="button" class="btn-close float-end" (click)="dupDismissed.set(true)"></button>
+      </div>
+    }
+  }
+
+  <!-- Toolbar -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      @if (renaming()) {
+        <form class="d-flex align-items-center gap-2" (ngSubmit)="saveRename()">
+          <input
+            class="form-control form-control-sm"
+            style="width: 220px"
+            [(ngModel)]="editName"
+            name="editName"
+            autocomplete="off"
+          />
+          <button class="btn btn-sm btn-primary" type="submit">Save</button>
+          <button class="btn btn-sm btn-outline-secondary" type="button" (click)="cancelRename()">
+            Cancel
+          </button>
+        </form>
+      } @else {
+        <h2 class="h5 mb-0">{{ session.project()?.name || 'Untitled project' }}</h2>
+        <button
+          class="btn btn-sm p-0 px-1 border-0 bg-transparent text-secondary"
+          title="Rename project"
+          (click)="startRename()"
+        >
+          ✎
+        </button>
+      }
+      <span class="badge text-bg-success" [class.text-bg-warning]="session.dirty()">
+        {{ session.dirty() ? '● Unsaved changes' : '✓ Saved to session' }}
+      </span>
+      @if (activeLang() !== '') {
+        <span class="badge text-bg-primary">{{ activeLang() }} · {{ progress() }}% translated</span>
+      } @else {
+        <span class="badge text-bg-secondary">{{ session.totalKeys() }} keys</span>
+      }
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        (click)="session.undo()"
+        [disabled]="!session.canUndo()"
+        title="Undo (Ctrl+Z)"
+      >
+        ↩ Undo
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        (click)="session.redo()"
+        [disabled]="!session.canRedo()"
+        title="Redo"
+      >
+        ↪ Redo
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" (click)="addKey()">＋ Key</button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        [class.active]="jsonEditorOpen()"
+        (click)="jsonEditorOpen() ? closeJsonEditor() : openJsonEditor()"
+        title="Edit the English source JSON directly"
+      >
+        Edit JSON
+      </button>
+      <input
+        #searchInput
+        class="form-control form-control-sm"
+        style="width: 170px"
+        [value]="session.ui().search"
+        (input)="onSearch($event)"
+        placeholder="Search keys & text…"
+      />
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        [class.active]="reviewMode()"
+        (click)="toggleReview()"
+        [disabled]="activeLang() === ''"
+        title="Show only strings with issues for the active language"
+      >
+        Review
+        @if (reviewCount() > 0) {
+          <span class="badge text-bg-danger ms-1">{{ reviewCount() }}</span>
+        }
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        (click)="autoFill()"
+        [disabled]="activeLang() === ''"
+      >
+        Auto-fill {{ activeLang() === '' ? '' : activeLang() }}
+      </button>
+      <button class="btn btn-sm btn-outline-secondary" (click)="validationOpen.set(!validationOpen())">
+        Validation
+        @if (validationCount() > 0) {
+          <span class="badge text-bg-danger ms-1">{{ validationCount() }}</span>
+        }
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        [class.active]="session.ui().historyOpen"
+        (click)="toggleHistory()"
+        title="Language-wise change history"
+      >
+        History
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        [class.active]="previewOpen()"
+        (click)="togglePreview()"
+        [disabled]="session.targetLangs().length === 0 || validationCount() > 0"
+        [title]="validationCount() > 0 ? 'Fix all validation issues to enable preview' : 'Show the final output'"
+      >
+        Preview
+        @if (validationCount() > 0) {
+          <span class="badge text-bg-danger ms-1">{{ validationCount() }}</span>
+        }
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        [class.active]="statsOpen()"
+        (click)="statsOpen.set(!statsOpen())"
+      >
+        Stats
+      </button>
+      <div class="dropdown">
+        <button
+          class="btn btn-sm btn-outline-secondary dropdown-toggle"
+          (click)="toggleFill()"
+          [disabled]="activeLang() === '' || otherLangs().length === 0"
+        >
+          Fill from…
+        </button>
+        @if (fillOpen()) {
+          <div
+            class="position-fixed top-0 start-0 w-100 h-100"
+            style="z-index: 1020"
+            (click)="fillOpen.set(false)"
+          ></div>
+          <ul class="dropdown-menu dropdown-menu-end show" style="z-index: 1021">
+            @for (lang of otherLangs(); track lang) {
+              <li>
+                <button class="dropdown-item" (click)="fillSource.set(lang); doFill()">
+                  Copy {{ activeLang() }} ← {{ lang }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+      <button class="btn btn-sm btn-outline-secondary" (click)="csvInput.click()">Import CSV</button>
+      <input
+        #csvInput
+        type="file"
+        accept=".csv,text/csv"
+        hidden
+        (change)="importCsv($event)"
+      />
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        (click)="langImportInput.click()"
+        [disabled]="activeLang() === ''"
+      >
+        Import {{ activeLang() }}
+      </button>
+      <input
+        #langImportInput
+        type="file"
+        accept=".json,application/json"
+        hidden
+        (change)="importFile(activeLang(), $event)"
+      />
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" (click)="toggleExport()">
+          Export
+        </button>
+        @if (exportOpen()) {
+          <div
+            class="position-fixed top-0 start-0 w-100 h-100"
+            style="z-index: 1020"
+            (click)="closeExport()"
+          ></div>
+          <ul class="dropdown-menu dropdown-menu-end show" style="z-index: 1021">
+            <li><h6 class="dropdown-header">Export current tab ({{ tabName() }})</h6></li>
+            <li>
+              <button class="dropdown-item" (click)="exportNested()">
+                {{ tabName() }} · nested JSON
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item" (click)="exportFlat()">
+                {{ tabName() }} · flat JSON
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item" (click)="exportPo()" [disabled]="activeLang() === ''">
+                {{ tabName() }} · PO (gettext)
+              </button>
+            </li>
+            <li><h6 class="dropdown-header">Platform formats ({{ tabName() }})</h6></li>
+            <li>
+              <button class="dropdown-item" (click)="exportXliff()" [disabled]="activeLang() === ''">
+                XLIFF (.xlf)
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item" (click)="exportIos()" [disabled]="activeLang() === ''">
+                iOS .strings
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item" (click)="exportProperties()" [disabled]="activeLang() === ''">
+                Java .properties
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item" (click)="exportArb()" [disabled]="activeLang() === ''">
+                Flutter ARB
+              </button>
+            </li>
+            <li><hr class="dropdown-divider" /></li>
+            <li><h6 class="dropdown-header">Export all</h6></li>
+            <li><button class="dropdown-item" (click)="exportCombined()">All languages · combined JSON</button></li>
+            <li>
+              <button class="dropdown-item" (click)="exportAllIndividual()">
+                All languages · one file each
+              </button>
+            </li>
+            <li><button class="dropdown-item" (click)="exportCsv()">All languages · CSV</button></li>
+            <li><button class="dropdown-item" (click)="exportBackup()">Project backup file</button></li>
+          </ul>
+        }
+      </div>
+      <button class="btn btn-sm btn-primary" (click)="downloadZip()">Download ZIP</button>
+    </div>
+  </div>
+
+  <!-- Language tabs -->
+  <div class="d-flex flex-wrap align-items-end gap-2">
+    <ul class="nav nav-tabs flex-grow-1" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button
+          class="nav-link"
+          [class.active]="activeLang() === ''"
+          role="tab"
+          (click)="activeLang.set('')"
+          title="English source — the keys and values everything else translates"
+        >
+          {{ session.project()?.sourceLang ?? 'en' }} (source)
+        </button>
+      </li>
+      @for (lang of session.targetLangs(); track lang) {
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link"
+            [class.active]="lang === activeLang()"
+            role="tab"
+            (click)="activeLang.set(lang)"
+          >
+            {{ lang }}
+            <span
+              class="ms-1 small"
+              [class.text-success]="progressFor(lang) === 100"
+              [class.text-danger]="progressFor(lang) < 100"
+            >
+              {{ progressFor(lang) }}%
+            </span>
+            <span
+              class="ms-1 text-danger"
+              [title]="'Remove ' + lang"
+              (click)="$event.stopPropagation(); removeLang(lang)"
+              >×</span
+            >
+          </button>
+        </li>
+      }
+      @if (session.targetLangs().length === 0) {
+        <li class="nav-item">
+          <span class="nav-link disabled">No languages yet — add one:</span>
+        </li>
+      }
+    </ul>
+    <form class="d-flex gap-2" (ngSubmit)="addLang()">
+      <input
+        class="form-control form-control-sm"
+        style="width: 130px"
+        [(ngModel)]="newLang"
+        name="newLang"
+        placeholder="e.g. es, fr, de"
+        autocomplete="off"
+      />
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        type="submit"
+        [disabled]="newLang().trim() === ''"
+      >
+        ＋ Add
+      </button>
+    </form>
+  </div>
+
+  <!-- JSON editor (English source + target languages) -->
+  @if (jsonEditorOpen()) {
+    <div class="card">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">
+          Edit {{ jsonLang() === '' ? (session.project()?.sourceLang ?? 'en') + ' (source)' : jsonLang() }} JSON
+        </span>
+        <div class="d-flex align-items-center gap-2">
+          <select
+            class="form-select form-select-sm"
+            style="width: auto"
+            [ngModel]="jsonLang()"
+            (ngModelChange)="selectJsonLang($event)"
+            title="Which JSON to edit"
+          >
+            <option value="">{{ session.project()?.sourceLang ?? 'en' }} (source)</option>
+            @for (lang of session.targetLangs(); track lang) {
+              <option [value]="lang">{{ lang }}</option>
+            }
+          </select>
+          <button class="btn btn-sm btn-outline-secondary" (click)="formatJson()">Format</button>
+          <button class="btn btn-sm btn-outline-secondary" (click)="closeJsonEditor()">Close</button>
+        </div>
+      </div>
+      <div class="card-body py-2">
+        @if (jsonError() !== '') {
+          <div class="alert alert-danger py-2 mb-2" role="alert">{{ jsonError() }}</div>
+        }
+        <textarea
+          class="form-control font-monospace"
+          style="min-height: 260px; font-size: 0.85rem"
+          [value]="jsonDraft()"
+          (input)="onJsonInput($event)"
+          spellcheck="false"
+          placeholder="Paste or edit your JSON here…"
+        ></textarea>
+        <div class="d-flex justify-content-end gap-2 mt-2">
+          <button class="btn btn-sm btn-outline-secondary" (click)="closeJsonEditor()">Cancel</button>
+          <button class="btn btn-sm btn-primary" (click)="applyJsonEdits()">Apply changes</button>
+        </div>
+        <p class="small text-secondary mt-2 mb-0">
+          Changes apply immediately to the table, validation, history and exports.
+        </p>
+      </div>
+    </div>
+  }
+
+  <!-- Final preview -->
+  @if (previewOpen()) {
+    <div class="card">
+      <div class="card-header py-2 d-flex flex-wrap align-items-center gap-2">
+        <span class="fw-semibold">Final preview</span>
+        <select class="form-select form-select-sm" style="width: auto" [(ngModel)]="previewLang">
+          <option [value]="session.project()?.sourceLang ?? 'en'">
+            {{ session.project()?.sourceLang ?? 'en' }} (source)
+          </option>
+          @for (lang of session.targetLangs(); track lang) {
+            <option [value]="lang">{{ lang }}</option>
+          }
+        </select>
+        <button class="btn btn-sm btn-outline-secondary ms-auto" (click)="copyPreviewJson()">
+          {{ previewCopied() ? '✓ Copied' : 'Copy JSON' }}
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" (click)="previewOpen.set(false)">
+          Close
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <h6 class="text-uppercase small text-secondary">English (source)</h6>
+            <pre class="preview-tree">{{ preview().english }}</pre>
+          </div>
+          <div class="col-lg-6">
+            <h6 class="text-uppercase small text-secondary">{{ previewLang() }}</h6>
+            <pre class="preview-tree">{{ preview().translated }}</pre>
+          </div>
+        </div>
+        <details class="mt-3">
+          <summary class="small text-secondary">Raw JSON (as downloaded)</summary>
+          <pre class="preview-raw">{{ preview().raw }}</pre>
+        </details>
+      </div>
+    </div>
+  }
+
+  <!-- Review bar -->
+  @if (reviewMode()) {
+    <div class="d-flex align-items-center gap-2 bg-warning-subtle border border-warning-subtle rounded-3 px-3 py-2">
+      <span class="fw-semibold small">Reviewing {{ activeLang() }}</span>
+      @if (reviewCount() > 0) {
+        <span class="badge text-bg-danger">{{ reviewIndex() + 1 }} / {{ reviewCount() }}</span>
+        <button class="btn btn-sm btn-outline-secondary" (click)="reviewPrev()" [disabled]="reviewIndex() === 0">
+          ← Prev
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" (click)="reviewNext()" [disabled]="reviewIndex() >= reviewCount() - 1">
+          Next →
+        </button>
+      }
+      <span class="small text-secondary ms-auto">
+        Showing only strings with issues — fix them, then they disappear from this list.
+      </span>
+    </div>
+  }
+
+  <!-- Content -->
+  @if (session.targetLangs().length === 0) {
+    <div
+      class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-center text-secondary bg-body border border-2 border-dashed rounded-3 p-5"
+    >
+      <p class="mb-1">No target languages yet.</p>
+      <p class="mb-0">
+        Add one above (for example <code>es</code>) to start translating your English strings.
+      </p>
+    </div>
+  } @else if (visibleEntries().length === 0) {
+    <div
+      class="flex-grow-1 d-flex align-items-center justify-content-center text-center text-secondary bg-body border rounded-3 p-5"
+    >
+      <p class="mb-0">
+        @if (reviewMode()) {
+          No issues for {{ activeLang() }} — great job! 🎉
+        } @else {
+          {{
+            session.ui().search !== ''
+              ? 'No keys match your search.'
+              : 'No translatable strings found in the uploaded file.'
+          }}
+        }
+      </p>
+    </div>
+  } @else {
+    <div
+      #tableScroll
+      class="flex-grow-1 overflow-auto bg-body border rounded-3"
+      style="max-height: calc(100vh - 300px)"
+      (scroll)="onTableScroll($event)"
+    >
+      <table class="table table-sm table-hover align-middle mb-0 ws-table">
+        <thead class="sticky-top">
+          <tr>
+            <th class="text-uppercase small text-secondary">Key</th>
+            <th class="text-uppercase small text-secondary">
+              {{ activeLang() === '' ? 'English' : 'English (source)' }}
+            </th>
+            @if (activeLang() !== '') {
+              <th class="text-uppercase small text-secondary">{{ activeLang() }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @if (topSpacer() > 0) {
+            <tr class="ws-spacer">
+              <td [attr.colspan]="activeLang() === '' ? 2 : 3" [style.height.px]="topSpacer()"></td>
+            </tr>
+          }
+          @for (entry of windowedEntries().rows; track entry[0]) {
+            <tr [class.table-warning]="reviewMode() && entry[0] === currentIssueKey()">
+              <td class="text-nowrap">
+                <code class="bg-light rounded px-1 small">{{ entry[0] }}</code>
+                <button
+                  class="btn btn-sm p-0 px-1 border-0 bg-transparent text-danger"
+                  [title]="'Delete key ' + entry[0]"
+                  (click)="removeKey(entry[0])"
+                >
+                  ×
+                </button>
+              </td>
+              <td>
+                <div class="d-flex align-items-center gap-1">
+                  <input
+                    class="form-control form-control-sm"
+                    style="min-width: 220px"
+                    [value]="entry[1]"
+                    (input)="onEditEnglish(entry[0], $event)"
+                    [title]="'Edit English value for ' + entry[0]"
+                  />
+                  @if (duplicateChoiceFor(entry[0]); as dup) {
+                    @if (dupPickerKey() === entry[0]) {
+                      <select
+                        class="form-select form-select-sm"
+                        style="width: auto; max-width: 280px"
+                        (change)="pickDuplicateFromRow(entry[0], $event)"
+                        [title]="'Pick the kept value for duplicated key ' + entry[0]"
+                      >
+                        @for (opt of valueOptions(dup); track $index) {
+                          <option [value]="$index" [selected]="opt.selected">
+                            {{ opt.label }}
+                          </option>
+                        }
+                      </select>
+                    } @else {
+                      <button
+                        class="btn btn-sm p-0 px-1 border-0 bg-transparent text-warning"
+                        [title]="'Duplicate key — revisit which value to keep (' + entry[0] + ')'"
+                        (click)="toggleDupPicker(entry[0], $event)"
+                      >
+                        ✎
+                      </button>
+                    }
+                  }
+                </div>
+              </td>
+              @if (activeLang() !== '') {
+                <td>
+                  <div class="d-flex align-items-center gap-1">
+                    <input
+                      class="form-control form-control-sm"
+                      style="min-width: 200px"
+                      [value]="valueFor(activeLang(), entry[0])"
+                      (input)="onEdit(activeLang(), entry[0], $event)"
+                      [placeholder]="entry[1]"
+                    />
+                  <button
+                    class="btn btn-sm p-0 px-1 border-0 bg-transparent"
+                    [class.text-success]="copiedKey() === activeLang() + ':' + entry[0]"
+                    [title]="'Copy translation'"
+                    (click)="copyValue(activeLang(), entry[0])"
+                  >
+                    {{ copiedKey() === activeLang() + ':' + entry[0] ? '✓' : '📋' }}
+                  </button>
+                    @if (decisionFor(activeLang(), entry[0]) === 'manual') {
+                      <span class="badge text-bg-success">edited</span>
+                    } @else if (decisionFor(activeLang(), entry[0]) === 'auto') {
+                      <span class="badge text-bg-primary">auto</span>
+                    } @else {
+                      <span
+                        class="bg-secondary-subtle rounded-circle d-inline-block flex-shrink-0"
+                        style="width: 8px; height: 8px"
+                        title="pending"
+                      ></span>
+                    }
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+          @if (bottomSpacer() > 0) {
+            <tr class="ws-spacer">
+              <td [attr.colspan]="activeLang() === '' ? 2 : 3" [style.height.px]="bottomSpacer()"></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- Stats -->
+  @if (statsOpen()) {
+    <div class="card">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Stats</span>
+        <button class="btn btn-sm btn-outline-secondary" (click)="statsOpen.set(false)">Close</button>
+      </div>
+      <div class="card-body py-2">
+        <p class="small mb-2">
+          <strong>{{ stats().total }}</strong> keys · <strong>{{ stats().words }}</strong> English words
+        </p>
+        <table class="table table-sm small mb-0">
+          <thead>
+            <tr>
+              <th class="text-uppercase small text-secondary">Language</th>
+              <th class="text-uppercase small text-secondary">Translated</th>
+              <th class="text-uppercase small text-secondary">Missing</th>
+              <th class="text-uppercase small text-secondary">Chars</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of stats().perLang; track row.lang) {
+              <tr>
+                <td>{{ row.lang }}</td>
+                <td>{{ row.filled }}</td>
+                <td [class.text-danger]="row.missing > 0">{{ row.missing }}</td>
+                <td>{{ row.chars }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- Validation -->
+  @if (validationOpen()) {
+    <div class="card">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Validation</span>
+        <button class="btn btn-sm btn-outline-secondary" (click)="validationOpen.set(false)">
+          Close
+        </button>
+      </div>
+      <div class="card-body py-2" style="max-height: 240px; overflow: auto">
+        @if (session.duplicateChoices().length > 0) {
+          <div class="mb-3">
+            <h6 class="mb-1">
+              Duplicate JSON keys
+              @if (unresolvedDuplicates().length > 0) {
+                ({{ unresolvedDuplicates().length }} to fix)
+              } @else {
+                (all resolved ✓)
+              }
+            </h6>
+            @for (choice of session.duplicateChoices(); track choice.path) {
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                @if (choice.resolved) {
+                  <span class="badge text-bg-success">✓ fixed</span>
+                } @else {
+                  <span class="badge text-bg-warning">pick value</span>
+                }
+                <code class="text-break">{{ choice.path }}</code>
+                <select
+                  class="form-select form-select-sm"
+                  style="width: auto; min-width: 200px"
+                  (change)="onDuplicatePick(choice.path, $event)"
+                  title="Choose which value to keep — change it again anytime"
+                >
+                  @for (opt of valueOptions(choice); track $index) {
+                    <option [value]="$index" [selected]="opt.selected">{{ opt.label }}</option>
+                  }
+                </select>
+                @if (choice.resolved) {
+                  <span class="small text-success">kept: {{ keptLabel(choice) }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+        @if (validationCount() === 0) {
+          <p class="text-secondary small mb-0">No issues found. 🎉</p>
+        } @else {
+          @for (lang of session.targetLangs(); track lang) {
+            @if (validation()[lang].missing.length > 0 || validation()[lang].mismatches.length > 0) {
+              <div class="mb-3">
+                <h6 class="mb-1">{{ lang }}</h6>
+                @if (validation()[lang].missing.length > 0) {
+                  <p class="small text-danger mb-1">
+                    Missing translations: {{ validation()[lang].missing.length }}
+                    (<code>{{ validation()[lang].missing.slice(0, 5).join(', ') }}</code
+                    >{{ validation()[lang].missing.length > 5 ? ', …' : '' }})
+                  </p>
+                }
+                @for (issue of validation()[lang].mismatches; track issue.key) {
+                  <p class="small text-warning mb-1">
+                    Placeholder mismatch in <code>{{ issue.key }}</code>: expected
+                    [{{ issue.expected.join(', ') }}], found [{{ issue.found.join(', ') }}]
+                  </p>
+                }
+              </div>
+            }
+          }
+        }
+      </div>
+    </div>
+  }
+
+  <!-- History -->
+  @if (session.ui().historyOpen) {
+    <div class="card" style="max-height: 260px; overflow: auto">
+      <div class="card-header py-2 d-flex justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">History</span>
+        <div class="d-flex align-items-center gap-2">
+          @if (session.targetLangs().length > 0) {
+            <select
+              class="form-select form-select-sm"
+              style="width: auto"
+              [ngModel]="historyFilter()"
+              (ngModelChange)="historyFilter.set($event)"
+              title="Filter history by language"
+            >
+              <option value="">All languages</option>
+              @for (lang of session.targetLangs(); track lang) {
+                <option [value]="lang">{{ lang }}</option>
+              }
+            </select>
+          }
+          <button
+            class="btn btn-sm btn-outline-secondary"
+            (click)="session.updateUi({ historyOpen: false })"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+      @if (filteredHistory().length === 0) {
+        <p class="text-secondary small p-3 mb-0">
+          @if (historyFilter() !== '') {
+            No changes recorded for <code>{{ historyFilter() }}</code> yet.
+          } @else {
+            No activity yet.
+          }
+        </p>
+      } @else {
+        <ul class="list-group list-group-flush small">
+          @for (entry of historyEntries(); track entry.id) {
+            <li class="list-group-item d-flex gap-2 align-items-baseline">
+              <span class="text-secondary" style="font-variant-numeric: tabular-nums">
+                {{ timeOf(entry.time) }}
+              </span>
+              <span class="badge text-bg-light border text-nowrap">{{ entry.type }}</span>
+              @if (entry.lang) {
+                <span class="badge text-bg-primary text-nowrap">{{ entry.lang }}</span>
+              }
+              <span class="text-break">{{ changeLabel(entry) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</div>
